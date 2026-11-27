@@ -129,13 +129,13 @@ def extract_features(filepath, fs=256, window_sec=4, hop_sec=1):
 if __name__ == "__main__":
     fs = 256
 
-    #data_dir = "02_preprocessed_eeg_data"
-    #output_dir = "03_Features_extraction"
-    data_dir = "06_features_test"
-    output_dir = "06_features_test"
+    data_dir = "02_preprocessed_eeg_data"
+    output_dir = "03_Features_extraction"
+    #data_dir = "06_features_test"
+    #output_dir = "06_features_test"
 
-    #output_path = os.path.join(output_dir, "all_features.csv")
-    output_path = os.path.join(output_dir, "test_features.csv")
+    output_path = os.path.join(output_dir, "all_features.csv")
+    #output_path = os.path.join(output_dir, "test_features.csv")
 
     csv_files = [f for f in os.listdir(data_dir) if f.endswith('.csv')]
 
@@ -153,3 +153,4 @@ if __name__ == "__main__":
     print(f"Số session: {final_df['session_id'].nunique()}")
     print(f"\nPhân bổ nhãn:\n{final_df['label'].value_counts()}")
     print(f"\nĐã lưu: {output_path}")
+    
