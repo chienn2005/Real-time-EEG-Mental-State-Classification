@@ -1,0 +1,42 @@
+Session independent: True
+
+==== Fold 0 ====
+Test sessions: ['P101', 'P200', 'P211', 'P215']
+{'Break': 4800, 'Focus': 4865, 'Relax': 4800}
+/home/chien/project/00_EEG_TOPIC/00_EEG_classifier_mental/venv/lib/python3.14/site-packages/xgboost/core.py:569: UserWarning: [08:41:53] WARNING: /__w/xgboost/xgboost/src/common/error_msg.cc:62: Falling back to prediction using DMatrix due to mismatched devices. This might lead to higher memory usage and slower performance. XGBoost is running on: cuda:0, while the input data is on: cpu.
+Potential solutions:
+- Use a data structure that matches the device ordinal in the booster.
+- Set the device for booster before call to inplace_predict.
+
+This warning will only be shown once.
+
+  return func(**kwargs)
+****************************************
+Fold 0: accuracy_train = 0.7991012789491877 --> accuracy_test = 0.7308758314855875
+
+==== Fold 1 ====
+Test sessions: ['P202', 'P103', 'P110', 'P114']
+{'Break': 4800, 'Focus': 4852, 'Relax': 4800}
+****************************************
+Fold 1: accuracy_train = 0.7922778854137835 --> accuracy_test = 0.7923225628279481
+
+==== Fold 2 ====
+Test sessions: ['P201', 'P206', 'P213', 'P216']
+{'Break': 4800, 'Focus': 4873, 'Relax': 4800}
+****************************************
+Fold 2: accuracy_train = 0.8037725419747115 --> accuracy_test = 0.7072222222222222
+
+==== Fold 3 ====
+Test sessions: ['P102', 'P111', 'P115', 'P217']
+{'Break': 4800, 'Focus': 4851, 'Relax': 4800}
+****************************************
+Fold 3: accuracy_train = 0.7977302608815999 --> accuracy_test = 0.7758144671452236
+
+==== Fold 4 ====
+Test sessions: ['P105', 'P108', 'P112', 'P209']
+{'Break': 4800, 'Focus': 4851, 'Relax': 4800}
+****************************************
+Fold 4: accuracy_train = 0.7933015016261851 --> accuracy_test = 0.7962451684152402
+
+Mean test accuracy: 0.7605 ± 0.0353
+Đã lưu model: models_v01/xgboost_real-time.pkl

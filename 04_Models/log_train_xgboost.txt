@@ -1,0 +1,119 @@
+══════════════════════════════════════════════════════════
+  1. LOAD DATA
+══════════════════════════════════════════════════════════
+  Shape : (18073, 38)
+  Nhãn  : {'Focus': 6073, 'Relax': 6000, 'Break': 6000}
+  Sessions: 20 — ['P101', 'P102', 'P103', 'P105', 'P108', 'P110', 'P111', 'P112', 'P114', 'P115', 'P200', 'P201', 'P202', 'P206', 'P209', 'P211', 'P213', 'P215', 'P216', 'P217']
+
+  Label encoding: {'Break': 0, 'Focus': 1, 'Relax': 2}
+  X shape: (18073, 36)
+  y shape: (18073,)
+
+══════════════════════════════════════════════════════════
+  2. EVALUATION A — SESSION-DEPENDENT (5-fold StratifiedKFold)
+  (windows from same session may appear in both train and test)
+══════════════════════════════════════════════════════════
+  Fold 1: acc=0.8578  f1=0.8572
+  Fold 2: acc=0.8537  f1=0.8535
+  Fold 3: acc=0.8625  f1=0.8625
+  Fold 4: acc=0.8583  f1=0.8577
+  Fold 5: acc=0.8589  f1=0.8593
+
+  Mean acc : 0.8582 ± 0.0028
+  Mean F1  : 0.8580 ± 0.0030
+
+──────────────────────────────────────────────────────────
+  Tổng hợp Session-Dependent
+──────────────────────────────────────────────────────────
+  Accuracy  : 0.8582  (85.82%)
+  F1 (weighted): 0.8581
+
+              precision    recall  f1-score   support
+
+       Break     0.8032    0.7972    0.8002      6000
+       Focus     0.8713    0.8651    0.8682      6073
+       Relax     0.8991    0.9123    0.9057      6000
+
+    accuracy                         0.8582     18073
+   macro avg     0.8579    0.8582    0.8580     18073
+weighted avg     0.8579    0.8582    0.8581     18073
+
+  Saved: 04_Models/confusion_matrix_XGBoost_dependent.png
+
+══════════════════════════════════════════════════════════
+  3. EVALUATION B — SESSION-INDEPENDENT (LeaveOneGroupOut)
+  (test session chưa bao giờ xuất hiện trong train)
+══════════════════════════════════════════════════════════
+  Tổng số session: 20
+
+  [ 1/20] Test=P101      acc=0.6300  f1=0.6107
+  [ 2/20] Test=P102      acc=0.7166  f1=0.7144
+  [ 3/20] Test=P103      acc=0.8258  f1=0.8250
+  [ 4/20] Test=P105      acc=0.8260  f1=0.8197
+  [ 5/20] Test=P108      acc=0.8313  f1=0.8294
+  [ 6/20] Test=P110      acc=0.8126  f1=0.8123
+  [ 7/20] Test=P111      acc=0.8655  f1=0.8666
+  [ 8/20] Test=P112      acc=0.8390  f1=0.8412
+  [ 9/20] Test=P114      acc=0.8181  f1=0.8162
+  [10/20] Test=P115      acc=0.7952  f1=0.7973
+  [11/20] Test=P200      acc=0.8667  f1=0.8635
+  [12/20] Test=P201      acc=0.8067  f1=0.8073
+  [13/20] Test=P202      acc=0.7889  f1=0.7812
+  [14/20] Test=P206      acc=0.6822  f1=0.6605
+  [15/20] Test=P209      acc=0.7656  f1=0.7661
+  [16/20] Test=P211      acc=0.7811  f1=0.7748
+  [17/20] Test=P213      acc=0.7778  f1=0.7772
+  [18/20] Test=P215      acc=0.7667  f1=0.7636
+  [19/20] Test=P216      acc=0.7333  f1=0.7386
+  [20/20] Test=P217      acc=0.7567  f1=0.7602
+
+  Mean acc : 0.7843 ± 0.0581
+  Mean F1  : 0.7813 ± 0.0622
+
+──────────────────────────────────────────────────────────
+  Tổng hợp Session-Independent
+──────────────────────────────────────────────────────────
+  Accuracy  : 0.7843  (78.43%)
+  F1 (weighted): 0.7841
+
+              precision    recall  f1-score   support
+
+       Break     0.6973    0.7062    0.7017      6000
+       Focus     0.8182    0.7751    0.7960      6073
+       Relax     0.8378    0.8718    0.8545      6000
+
+    accuracy                         0.7843     18073
+   macro avg     0.7844    0.7844    0.7841     18073
+weighted avg     0.7846    0.7843    0.7841     18073
+
+  Saved: 04_Models/confusion_matrix_XGBoost_independent.png
+
+══════════════════════════════════════════════════════════
+  4. TRAIN FINAL MODEL (toàn bộ data)
+══════════════════════════════════════════════════════════
+  Train time: 1.33s
+  Inference 1 window: 1.129 ms
+
+  Top 10 features:
+     1. right_alpha                         0.1664
+     2. left_ratio_alpha_gamma              0.0882
+     3. left_ratio_beta_alpha               0.0588
+     4. left_alpha                          0.0574
+     5. right_norm_alpha                    0.0565
+     6. left_norm_alpha                     0.0448
+     7. left_ratio_theta_alpha              0.0339
+     8. right_range                         0.0298
+     9. right_beta_gamma                    0.0284
+    10. right_std                           0.0234
+
+  ✓ Đã lưu model: 04_Models/final_model_xgboost.pkl
+    Size: 3419.2 KB
+
+══════════════════════════════════════════════════════════
+  TÓM TẮT KẾT QUẢ
+══════════════════════════════════════════════════════════
+  Session-dependent  acc: 0.8582 ± 0.0028
+  Session-independent acc: 0.7843 ± 0.0581
+  Inference / window : 1.129 ms  (target: < 200ms)
+  Model saved        : 04_Models/final_model_xgboost.pkl
+══════════════════════════════════════════════════════════
