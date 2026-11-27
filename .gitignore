@@ -20,3 +20,6 @@ testtt.py
 06_features_test/
 03_Features_extraction/all_features.csv
 
+
+# Log chạy realtime
+logs/
