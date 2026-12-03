@@ -22,15 +22,15 @@ Data: **one person**, 20 sessions of about 15 minutes each (18,073 windows). The
 
 Session-independent 5-fold cross-validation (test sessions are never seen in training):
 
-| Metric | Baseline XGBoost | Tuned XGBoost |
-|---|---|---|
-| Accuracy | 76.05% ± 3.53% | **78.08% ± 2.62%** |
-| Macro F1 | 75.83% ± 3.67% | 77.93% ± 2.71% |
-| Recall, Break | 63.93% | 67.68% |
-| Recall, Focus | 78.26% | 79.83% |
-| Recall, Relax | 85.93% | 86.70% |
+| Metric | Tuned XGBoost |
+|---|---|
+| Accuracy | **78.08% ± 2.62%** |
+| Macro F1 | 77.93% ± 2.71% |
+| Recall, Break | 67.68% |
+| Recall, Focus | 79.83% |
+| Recall, Relax | 86.70% |
 
-The tuned figures come from nested cross-validation with Optuna.
+These figures come from nested cross-validation with Optuna.
 
 ### Limitations
 
