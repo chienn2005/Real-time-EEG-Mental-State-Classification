@@ -4,9 +4,11 @@
 
 Faculty of Electrical and Electronics Engineering, Ho Chi Minh City University of Technology (HCMUT), VNU-HCM
 
-Semester HK261,2026-2027
+Semester HK261, 2026-2027
 
-Classifies **Relax / Break / Focus** from a Muse 2 headset in real time, using XGBoost on EEG features.
+## Summary
+
+This project classifies three mental states, **Relax / Break / Focus**, in real time from the EEG signals of a wearable Muse 2 headset. The signals of two differential channels are filtered, split into 4 s windows and turned into 36 features, which an XGBoost model classifies once per second. The model is tuned with Optuna and reaches 78.08% accuracy in session-independent cross-validation on data from one person (20 sessions). The classifier was also set up to run on a Raspberry Pi 4.
 
 ## Pipeline
 
@@ -28,19 +30,19 @@ Data: **one person**, 20 sessions of about 15 minutes each (18,073 windows). The
 
 Session-independent 5-fold cross-validation (test sessions are never seen in training):
 
-| Metric | 1 window per sample (4 s) | 64 windows per sample (~67 s) |
-|---|---|---|
-| Features per sample | 36 | 2,304 |
-| Model | Tuned XGBoost | XGBoost, not tuned (25 trees, depth 3) |
-| Accuracy | **78.08% ± 2.62%** | **91.53% ± 3.22%** |
-| Macro F1 | 77.93% ± 2.71% | 91.65% ± 3.17% |
-| Recall, Break | 67.68% | 87.80% |
-| Recall, Focus | 79.83% | 89.64% |
-| Recall, Relax | 86.70% | 97.56% |
+| Metric              | 1 window, baseline (4 s)               | 1 window, tuned (4 s)     | 64 windows, not tuned (~67 s)          |
+| ------------------- | -------------------------------------- | ------------------------- | -------------------------------------- |
+| Features per sample | 36                                     | 36                        | 2,304                                  |
+| Model               | XGBoost, not tuned (25 trees, depth 3) | Tuned XGBoost             | XGBoost, not tuned (25 trees, depth 3) |
+| Accuracy            | 76.05% ± 3.53%                        | **78.08% ± 2.62%** | **91.53% ± 3.22%**              |
+| Macro F1            | 75.83% ± 3.67%                        | 77.93% ± 2.71%           | 91.65% ± 3.17%                        |
+| Recall, Break       | 63.93%                                 | 67.68%                    | 87.80%                                 |
+| Recall, Focus       | 78.26%                                 | 79.83%                    | 89.64%                                 |
+| Recall, Relax       | 85.93%                                 | 86.70%                    | 97.56%                                 |
 
-The 1-window figures come from nested cross-validation with Optuna and belong to the model used in real time.
+The tuned figures come from nested cross-validation with Optuna and belong to the model used in real time.
 
-The 64-window model (`train_xgboost_64win.py`) stacks 64 consecutive 4 s windows (1 s hop) into one sample. The two columns are not a like-for-like comparison: the input length and hyperparameters differ, and a ~67 s input needs far longer before the first prediction. With a fixed label order, long inputs may also let the model recognize the position within a session rather than the mental state.
+The 64-window model (`train_xgboost_64win.py`) stacks 64 consecutive 4 s windows (1 s hop) into one sample. The 4 s baseline (`train_xgboost_4s.py`) uses the same main hyperparameters, so compare the 64-window model with it rather than with the tuned model. The input lengths still differ, and a ~67 s input needs far longer before the first prediction. With a fixed label order, long inputs may also let the model recognize the position within a session rather than the mental state.
 
 ### Limitations
 
@@ -76,12 +78,12 @@ python realtime_classify.py        # terminal 2
 
 The EEG recordings are not included in this repository.
 
-| Step | Script | Input → output |
-|---|---|---|
-| 1. Filter | `signal_processing.py` | raw CSV (TP9, AF7, AF8, TP10) → `*_filtered.csv` |
-| 2. Features | `feature_extraction.py` | `02_preprocessed_eeg_data/` → `03_Features_extraction/all_features.csv` |
-| 3. Baseline | `train_xgboost_4s.py` | features → `models_v01/xgboost_real-time.pkl` (untuned, not used in real time) |
-| 4. Tune | `tune_xgboost.py` | features → `models_v01/xgboost_real-time_tuned.pkl` and `models_v01/tune/` |
+| Step        | Script                    | Input → output                                                                   |
+| ----------- | ------------------------- | --------------------------------------------------------------------------------- |
+| 1. Filter   | `signal_processing.py`  | raw CSV (TP9, AF7, AF8, TP10) → `*_filtered.csv`                               |
+| 2. Features | `feature_extraction.py` | `02_preprocessed_eeg_data/` → `03_Features_extraction/all_features.csv`      |
+| 3. Baseline | `train_xgboost_4s.py`   | features → `models_v01/xgboost_real-time.pkl` (untuned, not used in real time) |
+| 4. Tune     | `tune_xgboost.py`       | features → `models_v01/xgboost_real-time_tuned.pkl` and `models_v01/tune/`   |
 
 - Paths are hard-coded. `signal_processing.py` currently reads `05_data_test/` and writes `06_features_test/`; change them to your raw data folder and `02_preprocessed_eeg_data/`.
 - Create the output folders before running steps 1 and 2.
@@ -120,10 +122,10 @@ python3 -c "import pylsl; print(pylsl.library_version())"   # expect 117
 
 ### Troubleshooting
 
-| Problem | Fix |
-|---|---|
-| `ValueError: The 'bytes' keyword has been removed` | Install `bitstring<4.2`. |
-| `muselsl` reports "No Muses found" | Always pass `--backend bleak`. |
-| `ModuleNotFoundError: No module named 'pygatt'` | `pip install pygatt`. |
-| `failed to discover services, device disconnected` | `bluetoothctl remove <MUSE_MAC>`, then `sudo systemctl restart bluetooth`. |
-| `Disconnected.` right after `Streaming EEG...` | Power-cycle the headset before reconnecting. See [muse-lsl issue #140](https://github.com/alexandrebarachant/muse-lsl/issues/140). |
+| Problem                                              | Fix                                                                                                                               |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `ValueError: The 'bytes' keyword has been removed` | Install `bitstring<4.2`.                                                                                                        |
+| `muselsl` reports "No Muses found"                 | Always pass `--backend bleak`.                                                                                                  |
+| `ModuleNotFoundError: No module named 'pygatt'`    | `pip install pygatt`.                                                                                                           |
+| `failed to discover services, device disconnected` | `bluetoothctl remove <MUSE_MAC>`, then `sudo systemctl restart bluetooth`.                                                    |
+| `Disconnected.` right after `Streaming EEG...`   | Power-cycle the headset before reconnecting. See [muse-lsl issue #140](https://github.com/alexandrebarachant/muse-lsl/issues/140). |
