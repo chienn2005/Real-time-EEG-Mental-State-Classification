@@ -70,8 +70,7 @@ The EEG recordings are not included in this repository.
 |---|---|---|
 | 1. Filter | `signal_processing.py` | raw CSV (TP9, AF7, AF8, TP10) → `*_filtered.csv` |
 | 2. Features | `feature_extraction.py` | `02_preprocessed_eeg_data/` → `03_Features_extraction/all_features.csv` |
-| 3. Baseline | `train_xgboost_3-classes.py` | features → `models_v01/xgboost_real-time.pkl` |
-| 4. Tune | `tune_xgboost.py` | features → `models_v01/xgboost_real-time_tuned.pkl` and `models_v01/tune/` |
+| 3. Tune | `tune_xgboost.py` | features → `models_v01/xgboost_real-time_tuned.pkl` and `models_v01/tune/` |
 
 - Paths are hard-coded. `signal_processing.py` currently reads `05_data_test/` and writes `06_features_test/`; change them to your raw data folder and `02_preprocessed_eeg_data/`.
 - Create the output folders before running steps 1 and 2.
