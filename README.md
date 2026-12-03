@@ -77,14 +77,12 @@ The EEG recordings are not included in this repository.
 - The session id is the part of each file name before the first `_`.
 - Training scripts require an NVIDIA GPU (CUDA).
 
-`train_XGBoost.py` is a side experiment that stacks 64 consecutive windows into one sample, following the reference paper. Its scores are not comparable with the table above and its model cannot be used in real time.
-
 ## Repository layout
 
 ```
 features.py, signal_processing.py   filtering and feature extraction (shared with real-time)
 realtime_classify.py                live classifier
-models_v01/                         current models, training logs, tuning results
+models_v01/                         real-time model and tuning results
 ```
 
 ## Raspberry Pi 4
