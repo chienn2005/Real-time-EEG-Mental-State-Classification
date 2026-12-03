@@ -132,5 +132,5 @@ python3 -c "import pylsl; print(pylsl.library_version())"   # expect 117
 
 ## References
 
-- Code: [PhanLeSon03/eeg-focus-classifier](https://github.com/PhanLeSon03/eeg-focus-classifier). `features.py`, `signal_processing.py` and `train_xgboost_64win.py` are adapted from it, and `train_xgboost_4s.py` uses its XGBoost settings.
+- Code: [PhanLeSon03/eeg-focus-classifier](https://github.com/PhanLeSon03/eeg-focus-classifier). `features.py`, `signal_processing.py` and `train_xgboost_64win.py` are adapted from it, and `train_xgboost_4s.py` uses its XGBoost settings. Used with the author's permission.
 - Paper: Phan Le Son, Dat Tran, Duc Dam, Lam Pham, "On the Study of Mental State Recognition from Wearable EEG: Feature Analysis and Model Evaluation".
