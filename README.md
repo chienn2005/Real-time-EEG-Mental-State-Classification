@@ -84,7 +84,8 @@ The EEG recordings are not included in this repository.
 ```
 features.py, signal_processing.py   filtering and feature extraction (shared with real-time)
 realtime_classify.py                live classifier
-models_v01/                         current models, training logs, tuning results```
+models_v01/                         current models, training logs, tuning results
+```
 
 ## Raspberry Pi 4
 
