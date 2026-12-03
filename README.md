@@ -1,7 +1,9 @@
 # Real-time EEG Mental State Classification
 
 **Project 2 (Graduation Project track)**
+
 Faculty of Electrical and Electronics Engineering, Ho Chi Minh City University of Technology (HCMUT), VNU-HCM
+
 Semester HK261,2026-2027
 
 Classifies **Relax / Break / Focus** from a Muse 2 headset in real time, using XGBoost on EEG features.
