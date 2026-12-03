@@ -2,7 +2,7 @@
 Tune 3-class XGBoost (Break/Focus/Relax) with Optuna TPE and session-wise nested CV.
 
 Input : 03_Features_extraction/all_features.csv
-Output: models_v01/tune/ (log_tune.txt, trials_*.csv, outer_results.csv,
+Output: models_v01/tune/ (log_4s_tune.txt, trials_*.csv, outer_results.csv,
         test_report.txt, best_params.json)
         models_v01/xgboost_real-time_tuned.pkl  (only if tuning is accepted)
 
@@ -48,7 +48,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 def log(*args):
     text = " ".join(str(a) for a in args)
     print(text, flush=True)
-    with open(os.path.join(OUT_DIR, "log_tune.txt"), "a", encoding="utf-8") as f:
+    with open(os.path.join(OUT_DIR, "log_4s_tune.txt"), "a", encoding="utf-8") as f:
         f.write(text + "\n")
 
 
@@ -146,7 +146,7 @@ def tune(X, y, folds, name):
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    open(os.path.join(OUT_DIR, "log_tune.txt"), "w").close()
+    open(os.path.join(OUT_DIR, "log_4s_tune.txt"), "w").close()
     t0 = time.time()
 
     df = pd.read_csv(FEATURES_PATH)

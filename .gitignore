@@ -1,18 +1,18 @@
-# Môi trường ảo — mỗi máy tự tạo lại từ requirements.txt
+# Virtual environment, recreated from requirements.txt
 venv/
 
-# Cache Python
+# Python cache
 __pycache__/
 *.pyc
 
-# Log file cá nhân
+# Personal log files
 cc.log
 *.log
 
-# File test tạm/rác
+# Temporary test files
 testtt.py
 
-# Data thô và đã xử lý — quá lớn cho Git, chuyển riêng
+# Raw and processed data, too large for Git
 00_MUSE2_data-EEG/
 01_MUSE2_data-EDF/
 02_preprocessed_eeg_data/
@@ -21,7 +21,7 @@ testtt.py
 03_Features_extraction/all_features.csv
 
 
-# Log chạy realtime
+# Real-time run logs
 logs/
 Context.md
 handoff.md
