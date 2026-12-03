@@ -26,15 +26,19 @@ Data: **one person**, 20 sessions of about 15 minutes each (18,073 windows). The
 
 Session-independent 5-fold cross-validation (test sessions are never seen in training):
 
-| Metric | Tuned XGBoost |
-|---|---|
-| Accuracy | **78.08% ± 2.62%** |
-| Macro F1 | 77.93% ± 2.71% |
-| Recall, Break | 67.68% |
-| Recall, Focus | 79.83% |
-| Recall, Relax | 86.70% |
+| Metric | 1 window per sample (4 s) | 64 windows per sample (~67 s) |
+|---|---|---|
+| Features per sample | 36 | 2,304 |
+| Model | Tuned XGBoost | XGBoost, not tuned (25 trees, depth 3) |
+| Accuracy | **78.08% ± 2.62%** | **91.53% ± 3.22%** |
+| Macro F1 | 77.93% ± 2.71% | 91.65% ± 3.17% |
+| Recall, Break | 67.68% | 87.80% |
+| Recall, Focus | 79.83% | 89.64% |
+| Recall, Relax | 86.70% | 97.56% |
 
-These figures come from nested cross-validation with Optuna.
+The 1-window figures come from nested cross-validation with Optuna and belong to the model used in real time.
+
+The 64-window model stacks 64 consecutive 4 s windows (1 s hop) into one sample. The two columns are not a like-for-like comparison: the input length and hyperparameters differ, and a ~67 s input needs far longer before the first prediction. With a fixed label order, long inputs may also let the model recognize the position within a session rather than the mental state.
 
 ### Limitations
 
