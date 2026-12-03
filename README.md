@@ -129,3 +129,8 @@ python3 -c "import pylsl; print(pylsl.library_version())"   # expect 117
 | `ModuleNotFoundError: No module named 'pygatt'`    | `pip install pygatt`.                                                                                                           |
 | `failed to discover services, device disconnected` | `bluetoothctl remove <MUSE_MAC>`, then `sudo systemctl restart bluetooth`.                                                    |
 | `Disconnected.` right after `Streaming EEG...`   | Power-cycle the headset before reconnecting. See [muse-lsl issue #140](https://github.com/alexandrebarachant/muse-lsl/issues/140). |
+
+## References
+
+- Code: [PhanLeSon03/eeg-focus-classifier](https://github.com/PhanLeSon03/eeg-focus-classifier). `features.py`, `signal_processing.py` and `train_xgboost_64win.py` are adapted from it, and `train_xgboost_4s.py` uses its XGBoost settings.
+- Paper: Phan Le Son, Dat Tran, Duc Dam, Lam Pham, "On the Study of Mental State Recognition from Wearable EEG: Feature Analysis and Model Evaluation".
