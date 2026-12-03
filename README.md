@@ -38,7 +38,7 @@ Session-independent 5-fold cross-validation (test sessions are never seen in tra
 
 The 1-window figures come from nested cross-validation with Optuna and belong to the model used in real time.
 
-The 64-window model stacks 64 consecutive 4 s windows (1 s hop) into one sample. The two columns are not a like-for-like comparison: the input length and hyperparameters differ, and a ~67 s input needs far longer before the first prediction. With a fixed label order, long inputs may also let the model recognize the position within a session rather than the mental state.
+The 64-window model (`train_xgboost_64win.py`) stacks 64 consecutive 4 s windows (1 s hop) into one sample. The two columns are not a like-for-like comparison: the input length and hyperparameters differ, and a ~67 s input needs far longer before the first prediction. With a fixed label order, long inputs may also let the model recognize the position within a session rather than the mental state.
 
 ### Limitations
 
@@ -78,7 +78,8 @@ The EEG recordings are not included in this repository.
 |---|---|---|
 | 1. Filter | `signal_processing.py` | raw CSV (TP9, AF7, AF8, TP10) → `*_filtered.csv` |
 | 2. Features | `feature_extraction.py` | `02_preprocessed_eeg_data/` → `03_Features_extraction/all_features.csv` |
-| 3. Tune | `tune_xgboost.py` | features → `models_v01/xgboost_real-time_tuned.pkl` and `models_v01/tune/` |
+| 3. Baseline | `train_xgboost_4s.py` | features → `models_v01/xgboost_real-time.pkl` (untuned, not used in real time) |
+| 4. Tune | `tune_xgboost.py` | features → `models_v01/xgboost_real-time_tuned.pkl` and `models_v01/tune/` |
 
 - Paths are hard-coded. `signal_processing.py` currently reads `05_data_test/` and writes `06_features_test/`; change them to your raw data folder and `02_preprocessed_eeg_data/`.
 - Create the output folders before running steps 1 and 2.
