@@ -120,13 +120,13 @@ def extract_welch_features(window_data, fs=256, nperseg=256):
     z_ratio_features = [ret0, ret1]
 
 
-    # Concate all values
+    # Concatenate all features
     features = np.array([
         *band_power_merge.values(),     # 3 features
         *norm_band_power.values(),      # 5 features
         *ratios.values(),               # 5 features
         *statistical_features,          # 2 features
-        *z_ratio_features,              # 2 feature
+        *z_ratio_features,              # 2 features
         spec_entropy                    # 1 feature
     ])
     return features

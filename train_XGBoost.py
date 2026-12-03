@@ -9,9 +9,9 @@ import xgboost as xgb
 from sklearn.metrics import accuracy_score
 from sklearn.model_selection import KFold, StratifiedKFold
 
-FEATURES_PATH = "03_Features_extraction/all_features.csv"   # mỗi dòng = cửa sổ 4s, hop 1s
+FEATURES_PATH = "03_Features_extraction/all_features.csv"   # one row per 4 s window, 1 s hop
 CLASS_NAMES = ['Break', 'Focus', 'Relax']
-segment_len = 64        # số dòng liên tiếp ghép thành 1 mẫu (~67s tín hiệu)
+segment_len = 64        # consecutive rows per sample (~67 s of signal)
 sesssion_ind = True     # True: session-independent, False: session-dependent
 
 
@@ -47,9 +47,9 @@ def create_features_without_initial(df, frame_size=64, hop=2, features_to_add=No
 
 df = pd.read_csv(FEATURES_PATH).rename(columns={'session_id': 'filename', 'label': 'state'})
 df['state'] = df['state'].map({name: i for i, name in enumerate(CLASS_NAMES)})
-assert df['state'].notna().all(), f"Có nhãn ngoài {CLASS_NAMES}"
+assert df['state'].notna().all(), f"Found labels outside {CLASS_NAMES}"
 features_idx = [c for c in df.columns if c not in ('filename', 'state')]
-assert len(features_idx) == 36, f"Cần 36 feature, đang có {len(features_idx)}"
+assert len(features_idx) == 36, f"Expected 36 features, got {len(features_idx)}"
 
 print(f'Session independent: {sesssion_ind}')
 if sesssion_ind:
@@ -64,7 +64,7 @@ if sesssion_ind:
             yield (*create_features_without_initial(train_df, segment_len, features_to_add=features_idx),
                    *create_features_without_initial(test_df, segment_len, features_to_add=features_idx))
 else:
-    # shortcut: các đoạn chồng lấn bị chia ngẫu nhiên nên rò rỉ train/test; chia theo khối thời gian nếu cần số tin cậy
+    # shortcut: random split of overlapping segments leaks train/test; split by time blocks for trustworthy numbers
     X, y = create_features_without_initial(df, segment_len, features_to_add=features_idx)
     skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
@@ -109,5 +109,5 @@ print("At state:", max_index)
 
 model_dir = 'models_v01'
 os.makedirs(model_dir, exist_ok=True)
-models[max_index].set_params(device="cpu")   # để load được trên máy không có GPU
+models[max_index].set_params(device="cpu")   # so it loads on machines without a GPU
 joblib.dump(models[max_index],os.path.join(model_dir, "xgb_model_muse2.pkl"))

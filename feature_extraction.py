@@ -1,14 +1,14 @@
 import os
 import pandas as pd
 import numpy as np
-from features import extract_welch_features     #use function from features.py
+from features import extract_welch_features
 
 
 fs = 256
 window_set = 4
 hop_size = 1
-window_samples = 1024   #4*256
-hop_samples = 256       #1*256
+window_samples = 1024   # 4 * 256
+hop_samples = 256       # 1 * 256
 
 
 
@@ -40,28 +40,14 @@ FEATURE_NAMES = [
 ]
 
 def get_session_id(filename):
-    '''
-    Tách session_id từ tên file.
-    Ví dụ: "P101_EEG_MUSE-32D3_20260612_120131_A_B_C_filtered.csv" -> "P101"
-
-    input:
-        filename: tên file (str)
-    output:
-        session_id: phần trước dấu "_" đầu tiên (str)
-    '''
+    """Session id is the filename part before the first "_" (e.g. "P101")."""
     return filename.split("_")[0]
 
 def get_label(start_sample, fs):
-    '''
-    Gán nhãn dựa vào thời điểm bắt đầu của window (elapsed time).
-    Protocol: 0-300s Relax, 300-600s Break, 600-900s Focus.
-
-    input:
-        start_sample: vị trí mẫu bắt đầu của window (int)
-        fs: sampling rate (int)
-    output:
-        label: "Relax" / "Break" / "Focus" (str)
-    '''
+    """
+    Label a window by the elapsed time at its first sample.
+    Protocol: 0-300 s Relax, 300-600 s Break, 600-900 s Focus.
+    """
     elapsed = start_sample / fs
 
     if elapsed < 300:
@@ -72,17 +58,10 @@ def get_label(start_sample, fs):
         return "Focus"
 
 def extract_features(filepath, fs=256, window_sec=4, hop_sec=1):
-    '''
-    Cắt window, tính feature cho cả 2 kênh, gán nhãn + session_id.
-
-    input:
-        filepath: đường dẫn file _filtered.csv (2 cột: AF7_TP9, AF8_TP10)
-        fs: sampling rate
-        window_sec: độ dài cửa sổ (giây)
-        hop_sec: bước nhảy (giây)
-    output:
-        DataFrame: mỗi dòng = 1 window, 36 cột feature + label + session_id
-    '''
+    """
+    Window one _filtered.csv (columns AF7_TP9, AF8_TP10) and extract features.
+    Returns one row per window: 36 features, label and session_id.
+    """
     filename = os.path.basename(filepath)
     session_id = get_session_id(filename)
 
@@ -94,7 +73,7 @@ def extract_features(filepath, fs=256, window_sec=4, hop_sec=1):
     hop_samples = hop_sec * fs
     num_steps = (len(left) - window_samples) // hop_samples + 1
 
-    # Tạo tên 18 cột features: left_delta_theta, ..., left_spectral_entropy, right_delta_theta, ...
+    # 36 columns: left_<name> then right_<name>
     col_names = [f"left_{name}" for name in FEATURE_NAMES] + \
                 [f"right_{name}" for name in FEATURE_NAMES]
 
@@ -131,11 +110,8 @@ if __name__ == "__main__":
 
     data_dir = "02_preprocessed_eeg_data"
     output_dir = "03_Features_extraction"
-    #data_dir = "06_features_test"
-    #output_dir = "06_features_test"
 
     output_path = os.path.join(output_dir, "all_features.csv")
-    #output_path = os.path.join(output_dir, "test_features.csv")
 
     csv_files = [f for f in os.listdir(data_dir) if f.endswith('.csv')]
 
@@ -149,8 +125,8 @@ if __name__ == "__main__":
     final_df = pd.concat(all_dfs, ignore_index=True)
     final_df.to_csv(output_path, index=False)
 
-    print(f"\nTổng: {final_df.shape[0]} windows, {final_df.shape[1]} cột")
-    print(f"Số session: {final_df['session_id'].nunique()}")
-    print(f"\nPhân bổ nhãn:\n{final_df['label'].value_counts()}")
-    print(f"\nĐã lưu: {output_path}")
+    print(f"\nTotal: {final_df.shape[0]} windows, {final_df.shape[1]} columns")
+    print(f"Sessions: {final_df['session_id'].nunique()}")
+    print(f"\nLabel distribution:\n{final_df['label'].value_counts()}")
+    print(f"\nSaved: {output_path}")
     

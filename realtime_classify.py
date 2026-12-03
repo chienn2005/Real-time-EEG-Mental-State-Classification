@@ -1,17 +1,14 @@
 """
-realtime_classify.py
-─────────────────────────────────────────────────────────
-Real-time EEG classification từ Muse 2.
-Hiển thị trạng thái mỗi giây: Relax / Break / Focus.
+Real-time EEG classification from a Muse 2 headset.
+Shows the mental state once per second: Relax / Break / Focus.
 
-Yêu cầu:
-  - muselsl stream --backend bleak      (chạy trước ở terminal khác)
-  - signal_processing.py & features.py  (cùng thư mục)
+Requirements:
+  - `muselsl stream --backend bleak` running in another terminal
+  - signal_processing.py and features.py in the same folder
   - models_v01/xgboost_real-time_tuned.pkl
 
-Cách chạy:
+Run:
   python realtime_classify.py
-─────────────────────────────────────────────────────────
 """
 
 import sys, time, threading, collections, csv, os
@@ -23,34 +20,29 @@ from pylsl import StreamInlet, resolve_byprop
 from signal_processing import create_filter_chain
 from features import extract_welch_features
 
-# ══════════════════════════════════════════════
-#  CONFIG
-# ══════════════════════════════════════════════
+# --- CONFIG ---
 MODEL_PATH     = "models_v01/xgboost_real-time_tuned.pkl"
 FS             = 256
 WINDOW_SAMPLES = 4 * FS    # 1024
 HOP_SAMPLES    = 1 * FS    # 256
-STALE_SEC      = 3         # quá thời gian này không có mẫu mới -> mất tín hiệu
-SMOOTH_N       = 3         # lấy trung bình xác suất N dự đoán gần nhất
-SWITCH_PROBA   = 0.6       # chỉ đổi nhãn khi xác suất trung bình vượt ngưỡng này
-LOG_DIR        = "logs/realtime"   # mỗi lần chạy 1 file CSV
+STALE_SEC      = 3         # no new samples for this long means signal lost
+SMOOTH_N       = 3         # average probabilities over the last N predictions
+SWITCH_PROBA   = 0.6       # change label only above this averaged probability
+LOG_DIR        = "logs/realtime"   # one CSV file per run
 
-# Mã điều khiển / màu hiển thị — CỐ ĐỊNH theo ý nghĩa, KHÔNG phụ thuộc
-# thứ tự alphabet mà LabelEncoder tạo ra lúc train (Break/Focus/Relax).
+# Control codes are fixed by meaning, not by the model's alphabetical class order.
 CONTROL_CODE = {"Relax": 0, "Break": 1, "Focus": 2}
 
-# ANSI colors, khóa theo CONTROL_CODE (không theo label_idx thô của model)
-C = {0: "\033[94m", 1: "\033[93m", 2: "\033[91m"}  # xanh / vàng / đỏ
+# ANSI colors keyed by control code
+C = {0: "\033[94m", 1: "\033[93m", 2: "\033[91m"}  # blue / yellow / red
 RST, BOLD = "\033[0m", "\033[1m"
 
 
-# ══════════════════════════════════════════════
-#  RING BUFFER + STATEFUL FILTER
-# ══════════════════════════════════════════════
+# --- RING BUFFER + STATEFUL FILTER ---
 class RealtimeBuffer:
     """
-    Giữ 2 filter chain stateful (left / right) và 2 ring buffer.
-    push() nhận raw chunk (N, 4): [TP9, AF7, AF8, TP10]
+    Two stateful filter chains and two ring buffers (left / right).
+    push() takes a raw chunk (N, 4): [TP9, AF7, AF8, TP10].
     """
     def __init__(self, fs):
         self.fs = fs
@@ -58,25 +50,24 @@ class RealtimeBuffer:
         self.reset()
 
     def reset(self):
-        """Xoá buffer + trạng thái filter (lúc khởi động và sau khi mất tín hiệu)."""
+        """Clear buffers and filter state (at startup and after signal loss)."""
         fs = self.fs
-        # 1 filter chain per differential channel — KHÔNG được reset giữa các chunk
+        # Filter state must persist between chunks
         self.filt_left  = create_filter_chain(fs)
         self.filt_right = create_filter_chain(fs)
 
         self.buf_left  = collections.deque(maxlen=WINDOW_SAMPLES)
         self.buf_right = collections.deque(maxlen=WINDOW_SAMPLES)
-        self._new_samples = 0   # đếm sample mới kể từ lần trigger cuối
+        self._new_samples = 0   # samples since the last prediction
 
     def push(self, chunk: np.ndarray):
-        """chunk shape: (N, 4+) — cột 0..3 là TP9 AF7 AF8 TP10"""
+        """chunk: (N, 4+), columns 0..3 are TP9, AF7, AF8, TP10."""
         n = len(chunk)
 
         # Differential channels
         diff_left  = chunk[:, 1] - chunk[:, 0]   # AF7 − TP9
         diff_right = chunk[:, 2] - chunk[:, 3]   # AF8 − TP10
 
-        # Filter stateful — state giữ nguyên giữa các lần push
         filt_l = self.filt_left.filter_data(diff_left)
         filt_r = self.filt_right.filter_data(diff_right)
 
@@ -86,7 +77,7 @@ class RealtimeBuffer:
             self._new_samples += n
 
     def should_process(self) -> bool:
-        """Trả True khi đã tích đủ HOP_SAMPLES mới."""
+        """True once HOP_SAMPLES new samples have arrived."""
         with self._lock:
             if self._new_samples >= HOP_SAMPLES:
                 self._new_samples -= HOP_SAMPLES
@@ -94,13 +85,13 @@ class RealtimeBuffer:
             return False
 
     def get_window(self):
-        """Lấy window (1024, 2) nếu buffer đủ, ngược lại None."""
+        """Return (left, right) windows, or None if the buffer is not full."""
         with self._lock:
             if len(self.buf_left) < WINDOW_SAMPLES:
                 return None
             l = np.array(self.buf_left,  dtype=np.float64)
             r = np.array(self.buf_right, dtype=np.float64)
-        return l, r   # mỗi cái shape (1024,)
+        return l, r
 
     @property
     def fill(self):
@@ -108,28 +99,26 @@ class RealtimeBuffer:
             return len(self.buf_left)
 
 
-# ══════════════════════════════════════════════
-#  LSL READER THREAD
-# ══════════════════════════════════════════════
+# --- LSL READER THREAD ---
 class LSLReader(threading.Thread):
     def __init__(self, buf: RealtimeBuffer):
         super().__init__(daemon=True, name="lsl-reader")
         self.buf  = buf
         self._stop_event = threading.Event()
-        self.last_sample = None   # time.monotonic() của chunk gần nhất
-        self.failed = threading.Event()   # báo cho main() biết thread đã bỏ cuộc
+        self.last_sample = None   # time.monotonic() of the latest chunk
+        self.failed = threading.Event()   # tells main() the thread gave up
 
     def run(self):
-        print("Đang tìm LSL stream EEG...", flush=True)
+        print("Searching for an EEG LSL stream...", flush=True)
         streams = resolve_byprop("type", "EEG", timeout=10)
         if not streams:
-            print("Không tìm thấy LSL stream. Kiểm tra muselsl stream đang chạy chưa.")
+            print("No LSL stream found. Check that muselsl stream is running.")
             self.failed.set()
             return
 
         inlet = StreamInlet(streams[0], max_buflen=60)
         info  = inlet.info()
-        print(f"✓ Kết nối: {info.name()}  "
+        print(f"✓ Connected: {info.name()}  "
               f"fs={info.nominal_srate():.0f}Hz  "
               f"ch={info.channel_count()}")
         print(f"Warm-up {WINDOW_SAMPLES//FS}s...\n")
@@ -140,9 +129,9 @@ class LSLReader(threading.Thread):
             if not samples:
                 continue
             chunk = np.array(samples, dtype=np.float64)
-            chunk = chunk[:, :4]   # chỉ lấy 4 kênh EEG
+            chunk = chunk[:, :4]   # keep the 4 EEG channels
             if self.is_stale():
-                self.buf.reset()   # không ghép dữ liệu trước và sau khoảng mất vào 1 window
+                self.buf.reset()   # never mix data from before and after a gap in one window
             self.last_sample = time.monotonic()
             self.buf.push(chunk)
 
@@ -153,12 +142,10 @@ class LSLReader(threading.Thread):
         return self.last_sample is not None and time.monotonic() - self.last_sample > STALE_SEC
 
 
-# ══════════════════════════════════════════════
-#  DISPLAY
-# ══════════════════════════════════════════════
+# --- DISPLAY ---
 BAR = 28
 
-# chữ số cao 5 dòng cho mã trạng thái (chỉ dùng khối đặc để không bị cắt trên terminal)
+# 5-line digits for the state code (solid blocks only, so terminals do not clip them)
 BIG_DIGITS = {
     0: ("██████", "██  ██", "██  ██", "██  ██", "██████"),
     1: ("  ██  ", "████  ", "  ██  ", "  ██  ", "██████"),
@@ -166,19 +153,17 @@ BIG_DIGITS = {
 }
 
 def display(cmd, label_name, proba, classes, history, latency_ms, held):
-    sys.stdout.write("\033[H\033[J")   # clear terminal
+    sys.stdout.write("\033[H\033[J")   # clear screen
     print(f"{BOLD}── EEG Real-time Classifier ──────────────────────{RST}")
     print()
 
     col = C.get(cmd, "")
 
-    # Confidence bar từng class — màu lấy theo CONTROL_CODE của class đó,
-    # KHÔNG theo vị trí i trong mảng classes (tránh lệch màu/alphabet order)
-    # Cột trái: 3 thanh xác suất, cách nhau 1 dòng
-    # Cột phải: mã trạng thái hiện tại (5 dòng) + tên trạng thái (dòng 6)
+    # Left column: one probability bar per class, separated by blank lines
+    # Right column: current state code (5 lines) and state name (line 6)
     digit = BIG_DIGITS.get(cmd, ("  ??  ",) * 5)
     panel = [*digit, label_name.upper().center(6)]
-    blank = " " * (2 + 8 + 1 + BAR + 2 + 6)   # bằng độ rộng 1 dòng thanh
+    blank = " " * (2 + 8 + 1 + BAR + 2 + 6)   # same width as a bar line
     rows  = []
     for i, cls in enumerate(classes):
         p    = proba[i]
@@ -188,25 +173,25 @@ def display(cmd, label_name, proba, classes, history, latency_ms, held):
         rows += [f"  {cls:<8} {cc}{bar}{RST}  {p*100:5.1f}%", blank]
     for row, side in zip(rows, panel):
         print(f"{row}      {col}{BOLD}{side}{RST}")
-    # chú thích nằm ngay dưới tên trạng thái; để dòng trống khi không giữ cho màn hình không xê dịch
-    print(f"{blank}    (đang giữ <{SWITCH_PROBA:.0%})" if held else "")
+    # Print a blank line when not holding, so the layout does not jump
+    print(f"{blank}    (holding, <{SWITCH_PROBA:.0%})" if held else "")
     print()
 
-    # Lịch sử 12 prediction gần nhất (lưu theo cmd, không theo label_idx thô)
-    hist = "  Gần đây:  "
+    # Last 12 predictions
+    hist = "  Recent:   "
     letters = {code: name[0] for name, code in CONTROL_CODE.items()}   # B / F / R
     for h in history[-12:]:
         hist += f"{C.get(h, '')}{letters.get(h, '?')}{RST} "
     print(hist)
     print()
-    print(f"  Latency: {latency_ms:.1f} ms   |   Ctrl+C để dừng")
+    print(f"  Latency: {latency_ms:.1f} ms   |   Ctrl+C to stop")
     sys.stdout.flush()
 
 
 def main():
-    # Load model — hỗ trợ cả 2 format:
-    #   (a) dict {"model","label_encoder","classes","feature_cols"} (bản XGBoost)
-    #   (b) model trần, tự lấy classes_ (bản Random Forest hiện tại của bạn)
+    # Two model formats are supported:
+    #   a dict with "model", "classes" and optional "feature_cols"
+    #   a bare sklearn-style estimator with classes_
     print(f"Load model: {MODEL_PATH}")
     saved = joblib.load(MODEL_PATH)
 
@@ -216,20 +201,18 @@ def main():
         expected_n = len(saved["feature_cols"]) if "feature_cols" in saved else None
     else:
         model      = saved
-        # sklearn lưu sẵn thứ tự nhãn đã thấy lúc fit() trong classes_ (mảng numpy)
         classes    = [str(c) for c in model.classes_]
-        # sklearn cũng lưu số đặc trưng đã fit — dùng để kiểm tra feature parity
         expected_n = getattr(model, "n_features_in_", None)
 
     print(f"Model: {type(model).__name__}")
-    print(f"Classes (thứ tự theo model): {classes}")
+    print(f"Classes (model order): {classes}")
     if expected_n is not None:
-        print(f"Số đặc trưng model mong đợi: {expected_n}")
+        print(f"Features expected by model: {expected_n}")
 
-    # Mọi class phải có mặt trong CONTROL_CODE, nếu không sẽ lệch hiển thị/điều khiển
+    # An unknown class would break the display and control codes
     missing = [c for c in classes if c not in CONTROL_CODE]
     if missing:
-        print(f"CẢNH BÁO: class {missing} chưa có trong CONTROL_CODE — sửa CONFIG trước khi tin kết quả.")
+        print(f"WARNING: classes {missing} are not in CONTROL_CODE. Fix the config before trusting results.")
     print()
 
     # Buffer + reader
@@ -240,16 +223,16 @@ def main():
     history = []
     lost = False
     recent_proba = collections.deque(maxlen=SMOOTH_N)
-    label_idx = None   # nhãn đang giữ
+    label_idx = None   # label currently shown
     log_file = log_writer = None
 
     try:
         while True:
             if reader.failed.is_set():
-                print("Dừng vì không kết nối được LSL stream.")
+                print("Stopping: could not connect to an LSL stream.")
                 break
 
-            time.sleep(0.05)   # polling mỗi 50ms, nhẹ hơn busy-wait
+            time.sleep(0.05)   # poll every 50 ms
 
             if reader.is_stale():
                 if not lost:
@@ -257,15 +240,13 @@ def main():
                     history.clear()
                     recent_proba.clear()
                     label_idx = None
-                    sys.stdout.write("\033[H\033[J")   # xoá nhãn cũ trên màn hình
-                    print(f"MẤT TÍN HIỆU: hơn {STALE_SEC}s không có dữ liệu. "
-                          f"Kiểm tra Muse2 và muselsl stream.", flush=True)
+                    sys.stdout.write("\033[H\033[J")   # remove the stale label from screen
+                    print(f"SIGNAL LOST: no data for over {STALE_SEC}s. "
+                          f"Check the Muse 2 and muselsl stream.", flush=True)
                 continue
             lost = False
 
-            # Chờ đủ hop
             if not buf.should_process():
-                # Hiện warm-up progress nếu chưa đủ window
                 if buf.fill < WINDOW_SAMPLES:
                     pct = buf.fill / WINDOW_SAMPLES * 100
                     bar = "█" * int(pct / 5) + "░" * (20 - int(pct / 5))
@@ -273,14 +254,13 @@ def main():
                     sys.stdout.flush()
                 continue
 
-            # Lấy window
             result = buf.get_window()
             if result is None:
                 continue
 
             win_l, win_r = result
 
-            # ── Feature extraction ─────────────────────
+            # Features
             t0 = time.perf_counter()
 
             feat_l = extract_welch_features(win_l, fs=FS)   # (18,)
@@ -288,45 +268,45 @@ def main():
             features = np.concatenate([feat_l, feat_r])      # (36,)
 
             if expected_n is not None and features.shape[0] != expected_n:
-                print(f"\nCẢNH BÁO: trích được {features.shape[0]} đặc trưng, "
-                      f"model train với {expected_n} — kết quả không đáng tin!")
+                print(f"\nWARNING: got {features.shape[0]} features, "
+                      f"model was trained on {expected_n}. Results are unreliable!")
 
             X = features.reshape(1, -1)
 
-            # ── Predict ────────────────────────────────
-            recent_proba.append(model.predict_proba(X)[0])    # (n_classes,), thứ tự theo `classes`
+            # Predict
+            recent_proba.append(model.predict_proba(X)[0])    # ordered like `classes`
             proba      = np.mean(recent_proba, axis=0)
             best       = int(np.argmax(proba))
             held       = label_idx is not None and proba[best] <= SWITCH_PROBA
-            if not held:                                      # chưa có nhãn cũ -> lấy luôn
+            if not held:                                      # confident enough, or no previous label
                 label_idx = best
             label_name = classes[label_idx]
-            cmd        = CONTROL_CODE.get(label_name, -1)      # mã điều khiển/hiển thị thật
+            cmd        = CONTROL_CODE.get(label_name, -1)      # control / display code
 
             latency_ms = (time.perf_counter() - t0) * 1000
             history.append(cmd)
 
-            # ── Display ────────────────────────────────
+            # Display
             display(cmd, label_name, proba, classes, history, latency_ms, held)
 
-            # ── Log CSV ────────────────────────────────
-            if log_file is None:   # chỉ tạo file khi đã có dự đoán
+            # CSV log
+            if log_file is None:   # create the file on first prediction
                 os.makedirs(LOG_DIR, exist_ok=True)
                 log_path = os.path.join(LOG_DIR, f"realtime_{datetime.now():%Y%m%d_%H%M%S}.csv")
-                log_file = open(log_path, "x", newline="", buffering=1, encoding="utf-8")   # ghi từng dòng
+                log_file = open(log_path, "x", newline="", buffering=1, encoding="utf-8")   # line buffered
                 log_writer = csv.writer(log_file)
                 log_writer.writerow(["time"] + [f"proba_{c}" for c in classes] + ["label", "held"])
             log_writer.writerow([datetime.now().isoformat(timespec="milliseconds")]
                                 + [f"{p:.4f}" for p in proba] + [label_name, int(held)])
 
     except KeyboardInterrupt:
-        print("\n\nĐã dừng.")
+        print("\n\nStopped.")
     finally:
         reader.stop()
         reader.join(timeout=2)
         if log_file is not None:
             log_file.close()
-            print(f"Đã lưu log: {log_path}")
+            print(f"Log saved: {log_path}")
 
 
 if __name__ == "__main__":

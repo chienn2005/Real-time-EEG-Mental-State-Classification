@@ -7,7 +7,7 @@ import xgboost as xgb
 from sklearn.metrics import accuracy_score
 from sklearn.model_selection import KFold, StratifiedKFold
 
-FEATURES_PATH = "03_Features_extraction/all_features.csv"   # mỗi dòng = cửa sổ 4s, hop 1s
+FEATURES_PATH = "03_Features_extraction/all_features.csv"   # one row per 4 s window, 1 s hop
 CLASS_NAMES = ['Break', 'Focus', 'Relax']
 sesssion_ind = True     # True: session-independent, False: session-dependent
 
@@ -16,11 +16,11 @@ MODEL_PATH = "models_v01/xgboost_real-time.pkl"
 
 df = pd.read_csv(FEATURES_PATH).rename(columns={'session_id': 'filename', 'label': 'state'})
 df['state'] = df['state'].map({name: i for i, name in enumerate(CLASS_NAMES)})
-assert df['state'].notna().all(), f"Có nhãn ngoài {CLASS_NAMES}"
+assert df['state'].notna().all(), f"Found labels outside {CLASS_NAMES}"
 features_idx = [c for c in df.columns if c not in ('filename', 'state')]
-assert len(features_idx) == 36, f"Cần 36 feature, đang có {len(features_idx)}"
+assert len(features_idx) == 36, f"Expected 36 features, got {len(features_idx)}"
 
-X = df[features_idx].to_numpy(dtype=np.float32)     # 1 mẫu = 1 cửa sổ 4s, giống realtime
+X = df[features_idx].to_numpy(dtype=np.float32)     # one sample = one 4 s window, as in real-time
 y = df['state'].to_numpy(dtype=np.int64)
 
 print(f'Session independent: {sesssion_ind}')
@@ -31,7 +31,7 @@ if sesssion_ind:
         is_test = df['filename'].isin(sessions[test_idx]).to_numpy()
         splits.append((np.where(~is_test)[0], np.where(is_test)[0]))
 else:
-    # shortcut: cửa sổ chồng 75% bị chia ngẫu nhiên nên rò rỉ train/test; chia theo khối thời gian nếu cần số tin cậy
+    # shortcut: random split of 75%-overlapping windows leaks train/test; split by time blocks for trustworthy numbers
     splits = StratifiedKFold(n_splits=5, shuffle=True, random_state=42).split(X, y)
 
 
@@ -70,10 +70,10 @@ for fold, (train_idx, test_idx) in enumerate(splits):
 results_df = pd.DataFrame(save_dict)
 print(f"\nMean test accuracy: {results_df['acc_test'].mean():.4f} ± {results_df['acc_test'].std(ddof=0):.4f}")
 
-# model realtime: train lại trên toàn bộ data
+# real-time model: retrain on all data
 final_model = new_model()
 final_model.fit(X, y)
-final_model.set_params(device="cpu")   # để load được trên máy không có GPU
+final_model.set_params(device="cpu")   # so it loads on machines without a GPU
 os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
 joblib.dump({"model": final_model, "classes": CLASS_NAMES, "feature_cols": features_idx}, MODEL_PATH)
-print("Đã lưu model:", MODEL_PATH)
+print("Model saved:", MODEL_PATH)

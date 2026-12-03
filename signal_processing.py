@@ -61,7 +61,6 @@ class DCBlockingFilter:
         self.b = [1, -1]
         self.a = [1, -1 * self.alpha]
         self.zi = scipy.signal.lfilter_zi(self.b, self.a)
-        #Nhận hệ số a, b và trả về giá trị khởi tạo cho zi
 
     def filter_data(self, x):
         '''
@@ -191,7 +190,6 @@ if __name__ == "__main__":
 
         return np.array(filtered_signal)
 
-    #csv_folder_path = "00_MUSE_data-eeg"
     csv_folder_path = "05_data_test"
     csv_files = [f for f in os.listdir(csv_folder_path) if f.endswith('.csv')]
 
@@ -200,8 +198,8 @@ if __name__ == "__main__":
         csv_path = os.path.join(csv_folder_path, csv_file)
         
         df = pd.read_csv(csv_path)
-        diff_left = (df["AF7"] - df["TP9"]).to_numpy()      #AF7-AF9
-        diff_right = (df["AF8"] - df["TP10"]).to_numpy()    #AF8-AF10
+        diff_left = (df["AF7"] - df["TP9"]).to_numpy()      # AF7 - TP9
+        diff_right = (df["AF8"] - df["TP10"]).to_numpy()    # AF8 - TP10
 
         eeg_filter_left = create_filter_chain(fs)
         eeg_filter_right = create_filter_chain(fs)
@@ -209,7 +207,6 @@ if __name__ == "__main__":
         AF7_AF9 = signalprocessing(diff_left, window_len = fs, eeg_filter = eeg_filter_left)
         AF8_AF10 = signalprocessing(diff_right, window_len = fs, eeg_filter = eeg_filter_right)
 
-        #output_dir = "02_preprocessed_eeg_data"
         output_dir = "06_features_test"
         save_filtered_csv(csv_path, output_dir, AF7_AF9, AF8_AF10)
 
